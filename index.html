@@ -93,7 +93,7 @@ canvas#snow{position:fixed;inset:0;z-index:1;pointer-events:none}
 #letter.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
 .card{
   position:relative;max-height:78vh;overflow-y:auto;border-radius:26px;padding:clamp(22px,4vw,46px) clamp(20px,4vw,50px);
-  background:linear-gradient(180deg,rgba(91,33,182,.55),rgba(30,10,60,.88) 18%,rgba(20,6,44,.92));
+  background:linear-gradient(180deg,rgba(30,10,60,.97),rgba(20,6,44,.99));
   border:1px solid rgba(244,197,66,.55);
   box-shadow:0 0 0 6px rgba(109,40,217,.25),0 30px 80px rgba(0,0,0,.7),inset 0 0 60px rgba(109,40,217,.25);
   backdrop-filter:blur(6px);
@@ -108,17 +108,17 @@ canvas#snow{position:fixed;inset:0;z-index:1;pointer-events:none}
 .card p{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;font-size:clamp(14px,1.9vw,16.5px);line-height:1.85;color:#EFE7FF;margin:0 0 1.15em;text-align:justify}
 .card p:first-of-type{font-size:clamp(15px,2.1vw,18px);color:#FFF}
 
-/* FLOATING MEMORIES - with GPU acceleration to prevent hang */
+/* FLOATING MEMORIES - reduced opacity + safe zone positioning */
 .floating-memory{
   position:absolute;width:clamp(55px,8vw,95px);aspect-ratio:1;object-fit:cover;
   border-radius:16px;border:3px solid var(--gold);
   box-shadow:0 8px 20px rgba(0,0,0,.6);
-  opacity:.75;transition:opacity .4s,transform .4s;
+  opacity:.35;transition:opacity .4s,transform .4s;
   z-index:2;pointer-events:none;
   will-change: transform, opacity;
   animation:floatMem var(--dur,8s) ease-in-out infinite alternate;
 }
-.floating-memory:hover{opacity:1;transform:scale(1.25) !important;z-index:10;pointer-events:auto;cursor:pointer}
+.floating-memory:hover{opacity:.95;transform:scale(1.25) !important;z-index:10;pointer-events:auto;cursor:pointer}
 @keyframes floatMem{
   0%{transform:translateY(0) rotate(var(--rot,0deg))}
   100%{transform:translateY(-25px) rotate(calc(var(--rot,0deg) + 12deg))}
@@ -227,7 +227,6 @@ const $=s=>document.querySelector(s), NS="http://www.w3.org/2000/svg";
 const el=(t,a={})=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);return e;};
 const rnd=(a,b)=>a+Math.random()*(b-a);const pick=a=>a[Math.floor(Math.random()*a.length)];
 
-/* Fallback kung sakaling mali ang pangalan ng image */
 function fallbackSVG(){
   const s=`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='#6D28D9'/><circle cx='50' cy='50' r='46' fill='#4C1D95'/><circle cx='38' cy='58' r='13' fill='#FFF6E5'/><circle cx='62' cy='58' r='13' fill='#F2A65A'/><path d='M50 78c-2 4-8 4-8 0 0-3 4-5 8-8 4 3 8 5 8 8 0 4-6 4-8 0z' fill='#E84A6F'/></svg>`;
   return "data:image/svg+xml;utf8,"+encodeURIComponent(s);
@@ -293,12 +292,11 @@ const shellURI="data:image/svg+xml;utf8,"+encodeURIComponent(`<svg xmlns='http:/
   (function loop(t){x.clearRect(0,0,W,H);flakes.forEach(f=>{f.y+=f.s; f.w+=.02; f.x+=Math.sin(f.w)*.5;if(f.y>H+6){f.y=-6;f.x=Math.random()*W;}if(f.sp){const tw=.5+.5*Math.sin(t/300+f.w*9);x.fillStyle=`rgba(255,240,200,${tw})`;x.beginPath();x.arc(f.x,f.y,f.r*.9,0,7);x.fill();x.strokeStyle=`rgba(255,240,200,${tw*.8})`;x.lineWidth=1;x.beginPath();x.moveTo(f.x-5,f.y);x.lineTo(f.x+5,f.y);x.moveTo(f.x,f.y-5);x.lineTo(f.x,f.y+5);x.stroke();}else{x.fillStyle=`rgba(255,255,255,${f.o})`;x.beginPath();x.arc(f.x,f.y,f.r,0,7);x.fill();}});requestAnimationFrame(loop);})(0);
 })();
 
-// ============ BURST (reduced from 46 to 20, photos from 10 to 5) ============
 function burst(){
   const layer=$("#burst"),cx=innerWidth/2,cy=innerHeight/2,parts=[];
-  const n=20; // BINAWASAN from 46 to 20
+  const n=20;
   for(let i=0;i<n;i++){
-    const type=i<5?"photo":pick(["orn","orn","heart","conf","star","shell"]); // 5 photos lang
+    const type=i<5?"photo":pick(["orn","orn","heart","conf","star","shell"]);
     const d=document.createElement("div");d.className="p";const inner=document.createElement("div");
     const size=type==="photo"?rnd(52,70):type==="shell"?rnd(40,56):rnd(24,50);
     if(type==="photo"){inner.className="fd-photo";const img=document.createElement("img");img.src=photoSrc(i);img.onerror=()=>img.src=fallbackSVG();inner.appendChild(img);}
@@ -319,7 +317,7 @@ function burst(){
   requestAnimationFrame(step);
 }
 
-// ============ FLOATING MEMORIES (with DELAY + LAZY LOAD para hindi mag-hang) ============
+// ============ FLOATING MEMORIES (SAFE ZONE + LAZY LOAD) ============
 const memContainer = document.getElementById('floatingMemories');
 if(memContainer) {
   setTimeout(() => {
@@ -331,8 +329,19 @@ if(memContainer) {
       img.onerror = () => img.src = fallbackSVG();
       img.className = 'floating-memory';
       
-      const x = Math.random() * 80 + 10;
-      const y = Math.random() * 80 + 10;
+      // SAFE ZONE: iwasan ang gitna (letter area)
+      let x, y;
+      const side = Math.random();
+      if (side < 0.5) {
+        x = Math.random() * 20 + 2;   // Left: 2%-22%
+      } else {
+        x = Math.random() * 20 + 78;  // Right: 78%-98%
+      }
+      if (Math.random() < 0.5) {
+        y = Math.random() * 18 + 2;   // Top: 2%-20%
+      } else {
+        y = Math.random() * 18 + 80;  // Bottom: 80%-98%
+      }
       
       img.style.left = x + '%';
       img.style.top = y + '%';
@@ -342,7 +351,7 @@ if(memContainer) {
       
       memContainer.appendChild(img);
     }
-  }, 1500); // 1.5 seconds delay para tapos muna ang explosion
+  }, 1500);
 }
 
 $("#openBtn").onclick=()=>{burst();$("#intro").classList.add("gone");setTimeout(()=>{$("#scene").classList.add("on");},500);setTimeout(()=>{$("#letter").classList.add("on");},1100);setTimeout(()=>{$("#intro").remove();},1200);};
